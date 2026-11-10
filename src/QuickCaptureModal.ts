@@ -186,7 +186,16 @@ export class QuickCaptureModal extends Modal {
   /** After a note is picked: where in it. A note with headings offers "End of note"
    * and each heading (Perlite's own heading rules, the ones `insertEdit` finds them by). */
   private async pickPlaceIn(file: TFile): Promise<void> {
-    const headings = parseDocument(await this.app.vault.cachedRead(file), file.path).headings;
+    let content: string;
+    try {
+      content = await this.app.vault.cachedRead(file);
+    } catch {
+      // Renamed or deleted (by sync) since the picker listed it — keep the old
+      // destination and say so, rather than looking like the tap did nothing.
+      new Notice(`Couldn't read "${file.path}".`);
+      return;
+    }
+    const headings = parseDocument(content, file.path).headings;
     const choose = (heading: DocumentHeading | null): void => {
       this.destination = file.path;
       this.heading = heading;
