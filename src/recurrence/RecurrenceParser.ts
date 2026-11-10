@@ -37,8 +37,10 @@ export function parseRecurrenceRule(raw: string): RecurrenceRule | null {
     // the actual numeric conversion only accepts ASCII digits — `Number()` returns NaN
     // for a prefix containing a non-ASCII digit, the same failure `Int(String)` has,
     // not a divergence introduced by this port.
+    // `Number()` also takes values past Swift's `Int.max` (as imprecise floats) that
+    // `Int(String)` rejects, so those are refused on the digits themselves.
     const parsedInterval = Number(numberPrefix);
-    if (!Number.isInteger(parsedInterval) || parsedInterval <= 0) return null;
+    if (!Number.isInteger(parsedInterval) || parsedInterval <= 0 || !fitsSwiftInt(numberPrefix)) return null;
     interval = parsedInterval;
     text = text.slice(numberPrefixLength).trim();
   }
@@ -94,4 +96,14 @@ export function parseRecurrenceRule(raw: string): RecurrenceRule | null {
   }
 
   return { frequency, interval, weekdays, whenDone };
+}
+
+/** Swift's `Int.max` (64-bit), in decimal. */
+const SWIFT_INT_MAX = "9223372036854775807";
+
+/** Whether a run of ASCII digits is at most `Int.max` — what `Int(String)` accepts,
+ * leading zeros included. Compared as text, since a `number` can't hold it exactly. */
+function fitsSwiftInt(digits: string): boolean {
+  const significant = digits.replace(/^0+/, "");
+  return significant.length < SWIFT_INT_MAX.length || (significant.length === SWIFT_INT_MAX.length && significant <= SWIFT_INT_MAX);
 }

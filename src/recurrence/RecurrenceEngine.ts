@@ -77,7 +77,9 @@ function buildNextInstance(
     const original = dateValueCalendarDate(originalValue);
     if (original === null) continue;
     const shifted = addDays(deltaDays, original);
-    if (shifted === null) continue;
+    // Refuse rather than carry this date over unshifted — a next instance whose
+    // scheduled date silently stayed on the old occurrence is a wrong write.
+    if (shifted === null) throw new CompletionError("cannotComputeNextInstance");
     next = TaskSerializer.setDate(next, targetField, shifted, configuration);
     shiftedAnyDateField = true;
   }

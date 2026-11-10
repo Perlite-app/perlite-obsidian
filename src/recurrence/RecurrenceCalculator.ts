@@ -12,6 +12,13 @@ import { weekdayFromRawValue, type Weekday } from "./Weekday.js";
  * `1901-…` (found by the conformance corpus's differential fuzzing), and Swift's
  * Foundation `Calendar` turns Julian before 1582. Month and year steps clamp the day to
  * the target month's length (Jan 31 + 1 month = Feb 28) in year/month integer space.
+ *
+ * Every step returns `null` rather than a date the format can't hold: a result outside
+ * years 0000–9999 (`9999-12-31 🔁 every day`, or `🔁 every 9223372036854775807 days`,
+ * whose float arithmetic would otherwise write a `📅 25252734927764585-…`). The engine
+ * turns that into `cannotComputeNextInstance`, so completion refuses — the same contract
+ * as Swift, where those inputs would overflow `Int`. Conformance:
+ * `recurrence-completion/`'s refusal fixtures.
  */
 
 /** Days since 1970-01-01 (Howard Hinnant's `days_from_civil`). A day past the end of
@@ -51,7 +58,22 @@ function weekdayOfDayNumber(day: number): Weekday | null {
  * case below and by `RecurrenceEngine`, which uses it to shift secondary date fields
  * (`scheduled`/`start`) by the same delta the primary reference field moved. */
 export function addDays(days: number, reference: CalendarDate): CalendarDate | null {
-  return calendarDateFromDayNumber(dayNumber(reference) + days);
+  return writableDate(dayNumber(reference) + days);
+}
+
+/** The years a `YYYY-MM-DD` field can hold — four ASCII digits. */
+const WRITABLE_YEARS = { first: 0, last: 9999 } as const;
+
+function isWritableYear(year: number): boolean {
+  return Number.isInteger(year) && year >= WRITABLE_YEARS.first && year <= WRITABLE_YEARS.last;
+}
+
+/** `WRITABLE_YEARS` as day numbers, checked before converting back to a date. */
+const FIRST_WRITABLE_DAY = dayNumber({ year: WRITABLE_YEARS.first, month: 1, day: 1 });
+const LAST_WRITABLE_DAY = dayNumber({ year: WRITABLE_YEARS.last, month: 12, day: 31 });
+
+function writableDate(day: number): CalendarDate | null {
+  return Number.isInteger(day) && day >= FIRST_WRITABLE_DAY && day <= LAST_WRITABLE_DAY ? calendarDateFromDayNumber(day) : null;
 }
 
 /** Adds whole months, clamping the day to the target month's length rather than
@@ -61,6 +83,7 @@ export function addDays(days: number, reference: CalendarDate): CalendarDate | n
 function addMonths(months: number, reference: CalendarDate): CalendarDate | null {
   const totalMonths = reference.year * 12 + (reference.month - 1) + months;
   const targetYear = Math.floor(totalMonths / 12);
+  if (!isWritableYear(targetYear)) return null;
   const targetMonth = floorMod(totalMonths, 12) + 1;
   const clampedDay = Math.min(reference.day, daysInMonth(targetMonth, targetYear));
   return { year: targetYear, month: targetMonth, day: clampedDay };
@@ -70,6 +93,7 @@ function addMonths(months: number, reference: CalendarDate): CalendarDate | null
  * the one case a same month/day can fail to exist a year later. */
 function addYears(years: number, reference: CalendarDate): CalendarDate | null {
   const targetYear = reference.year + years;
+  if (!isWritableYear(targetYear)) return null;
   const clampedDay = Math.min(reference.day, daysInMonth(reference.month, targetYear));
   return { year: targetYear, month: reference.month, day: clampedDay };
 }
@@ -82,7 +106,7 @@ function addYears(years: number, reference: CalendarDate): CalendarDate | null {
 function nextWeekdayAfter(day: number, weekdays: ReadonlySet<Weekday>): CalendarDate | null {
   for (let offset = 1; offset <= 7; offset++) {
     const weekday = weekdayOfDayNumber(day + offset);
-    if (weekday !== null && weekdays.has(weekday)) return calendarDateFromDayNumber(day + offset);
+    if (weekday !== null && weekdays.has(weekday)) return writableDate(day + offset);
   }
   return null;
 }
