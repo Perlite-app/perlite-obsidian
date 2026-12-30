@@ -1,11 +1,8 @@
 # Testing Perlite inside real Obsidian
 
-Every chunk that built this plugin (Waves 0–3) was verified by `npm run typecheck` +
-`npm test` + a clean `npm run build` only — **never by actually running it inside
-Obsidian**. There's no browser/UI automation for an Electron+CodeMirror app in the
-environment this plugin has been built in, so drag-and-drop, keyboard scope behavior,
-hover previews, and real vault writes are all still unverified against the real app.
-This document is how a human closes that gap.
+The automated checks exercise the code outside Obsidian. Use this checklist
+to verify drag and drop, keyboard shortcuts, hover previews, and writes to
+real Markdown files in the running app.
 
 ## 1. Set up a scratch vault
 
@@ -21,25 +18,23 @@ Open that folder (`~/ObsidianTestVaults/perlite-dev`) in Obsidian as a new vault
 `.obsidian/` for you. Close Obsidian again before the next step — it shouldn't be running
 while you first place the plugin.
 
-## 2. Symlink this repo in as the plugin
+## 2. Link the development checkout
 
-Standard Obsidian plugin dev loop: symlink the whole repo into the vault's plugin
-folder, not individual files, so `npm run dev`'s rebuilt `main.js` (plus the
-already-committed `manifest.json`/`styles.css`) are picked up automatically with no copy
-step.
+From the repository root, run the following command on macOS or Linux.
+Use a dedicated checkout for this vault. Obsidian writes its plugin settings
+to `data.json` in the linked directory, so linking the same checkout into
+two vaults would share their settings.
 
 ```sh
-ln -s /Users/dsere/projects/Perlite/perlite-obsidian \
-      ~/ObsidianTestVaults/perlite-dev/.obsidian/plugins/perlite
+ln -s "$PWD" ~/ObsidianTestVaults/perlite-dev/.obsidian/plugins/perlite
 ```
 
 ## 3. Build and watch
 
 ```sh
-cd /Users/dsere/projects/Perlite/perlite-obsidian
-npm install                # first time only
-git submodule update --init  # first time only — populates conformance/
-npm run dev                 # esbuild watch mode; leave this running
+npm ci
+git submodule update --init
+npm run dev
 ```
 
 `npm run dev` writes `main.js` in the repo root on every save, which the symlink exposes

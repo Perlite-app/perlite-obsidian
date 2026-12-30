@@ -12,3 +12,6 @@ claude-docs/
 dev-vault/
 
 .DS_Store
+
+# Obsidian writes the active user's settings here in a linked development vault.
+/data.json
